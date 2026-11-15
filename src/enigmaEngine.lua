@@ -171,24 +171,25 @@ function enigmaEngine:rotors(entryChar)
         end
 
         if key == 1 then 
-            entryChar = configs.rotors[rotorName][configs.using.rotorsPosition[rotorName]][1]
+            io.write(entryChar.." entra na posicao: "..entryCharToNum.." + "..configs.using.rotorsPosition[rotorName].." do rotor que vira: ")
+            entryChar = configs.rotors[rotorName][configs.using.rotorsPosition[rotorName]+entryCharToNum][1]
+            io.write(entryChar.."\n")
+
         else
             local letterPosition = configs.rotors[rotorName][configs.using.rotorsPosition[rotorName]][2]
-            local nextLetterPosition = previusLetterPosition + configs.using.rotorsPosition[rotorName] + previusRotorPosition
-            --print(previusLetterPosition .. " + " .. configs.using.rotorsPosition[rotorName] .. " + " ..previusRotorPosition .." = " .. nextLetterPosition)
+            local nextLetterPosition = previusLetterPosition - configs.using.rotorsPosition[rotorName]
             if nextLetterPosition > rotorLength then
                 nextLetterPosition = nextLetterPosition - rotorLength
             end
             entryChar = configs.rotors[rotorName][nextLetterPosition][1]
+            print(entryChar)
         end
         
-        --print("i now you: "..entryChar)
-        previusLetterPosition = configs.rotors[rotorName][configs.using.rotorsPosition[rotorName]][2]
+        previusLetterPosition = configs.rotors[rotorName][configs.using.rotorsPosition[rotorName]+entryCharToNum][2]
         previusRotorPosition = configs.using.rotorsPosition[rotorName]
-        --print("rotor: ".. rotorName .. " position: "..previusRotorPosition)
     end
 
-    entryChar = reflector(entryChar)
+    --entryChar = reflector(entryChar)
 
     --for i=#configs.using.rotors, #configs.using.rotors, -1 do
     --end 
