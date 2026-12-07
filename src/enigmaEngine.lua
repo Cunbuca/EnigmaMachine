@@ -90,19 +90,19 @@ local defaultConfigs = {
     },
     reflectors = {
         reflectorA = {
-            A = "N",
-            B = "O",
-            C = "P",
-            D = "Q",
-            E = "R",
-            F = "S",
-            G = "T",
-            H = "U",
-            I = "V",
-            J = "W",
-            K = "X",
-            L = "Y",
-            M = "Z"
+            {"A", "N"},
+            {"B", "O"},
+            {"C", "P"},
+            {"D", "Q"},
+            {"E", "R"},
+            {"F", "S"},
+            {"G", "T"},
+            {"H", "U"},
+            {"I", "V"},
+            {"J", "W"},
+            {"K", "X"},
+            {"L", "Y"},
+            {"M", "Z"}
         },
         reflectorB = {
             A = "T",
@@ -122,14 +122,14 @@ local defaultConfigs = {
     }
 }
 
-local configsFile = io.open("enigaconfigs.json", "r")
+local configsFile = io.open("enigmaconfigs.json", "r")
 local configs = {}
 
 if configsFile then
     configs = configsFile:read("*a")
     configs = json.decode(configs)
 else
-    configsFile = io.open("enigaconfigs.json", "w")
+    configsFile = io.open("enigmaconfigs.json", "w")
     configsFile:write(json.encode(defaultConfigs, { indent = true }))
     configs = defaultConfigs
 end
@@ -146,12 +146,15 @@ function enigmaEngine:rotors(entryChar)
     local previusRotorReachMax = false
     local previusRotorPosition = 0
     local previusLetterPosition = 0
+    local nextLetterPosition
+    local letterPosition
     local rotorLength = 26
     if entryChar == " " then
         return " "
     end
     entryCharToNum = charToNum(entryChar)
     for key, rotorName in ipairs(configs.using.rotors) do
+        
         if not tools:array_key_exists(configs.rotors, rotorName) then
             return "Rotors name invalid"
         end
@@ -171,43 +174,64 @@ function enigmaEngine:rotors(entryChar)
         end
 
         if key == 1 then 
-            io.write(entryChar.." entra na posicao: "..entryCharToNum.." + "..configs.using.rotorsPosition[rotorName].." do rotor que vira: ")
-            entryChar = configs.rotors[rotorName][configs.using.rotorsPosition[rotorName]+entryCharToNum][1]
-            io.write(entryChar.."\n")
-
-        else
-            local letterPosition = configs.rotors[rotorName][configs.using.rotorsPosition[rotorName]][2]
-            local nextLetterPosition = previusLetterPosition - configs.using.rotorsPosition[rotorName]
+            nextLetterPosition = configs.using.rotorsPosition[rotorName]-1+entryCharToNum
             if nextLetterPosition > rotorLength then
                 nextLetterPosition = nextLetterPosition - rotorLength
             end
             entryChar = configs.rotors[rotorName][nextLetterPosition][1]
-            print(entryChar)
+        else
+            nextLetterPosition = previusLetterPosition - configs.using.rotorsPosition[rotorName]
+            if nextLetterPosition > rotorLength then
+                nextLetterPosition = nextLetterPosition - rotorLength
+            end
+            entryChar = configs.rotors[rotorName][nextLetterPosition][1]
         end
         
-        previusLetterPosition = configs.rotors[rotorName][configs.using.rotorsPosition[rotorName]+entryCharToNum][2]
+        previusLetterPosition = nextLetterPosition
         previusRotorPosition = configs.using.rotorsPosition[rotorName]
+        letterPosition = configs.rotors[rotorName][nextLetterPosition][2] - (configs.using.rotorsPosition[rotorName] - 1)
     end
 
-    --entryChar = reflector(entryChar)
+    entryCharToNum = reflector(letterPosition)
+    print("reflector return value = "..entryCharToNum.." ".. numToChar(entryCharToNum))
+    
+    for key=#configs.using.rotors, 1, -1 do
+        local rotorName = configs.using.rotors[key]
+        if key == #configs.using.rotors then 
+            nextLetterPosition = configs.using.rotorsPosition[rotorName]-1+entryCharToNum
+            if nextLetterPosition > rotorLength then
+                nextLetterPosition = nextLetterPosition - rotorLength
+            end
+            for key, value in ipairs(configs.rotors[rotorName]) do
+                if value[2] ==  nextLetterPosition then
+                    entryChar = key
+                end
+            end
+        else
+            nextLetterPosition = previusLetterPosition - configs.using.rotorsPosition[rotorName]
+            if nextLetterPosition > rotorLength then
+                nextLetterPosition = nextLetterPosition - rotorLength
+            end
+            entryChar = configs.rotors[rotorName][nextLetterPosition][1]
+        end
+        if entryChar - (configs.using.rotorsPosition[rotorName] - 1) < 1 then
+            entryChar = numToChar(entryChar - (configs.using.rotorsPosition[rotorName] - 1) + 26)
+        else
+            entryChar = numToChar(entryChar - (configs.using.rotorsPosition[rotorName] - 1))
+        end
+    end
 
-    --for i=#configs.using.rotors, #configs.using.rotors, -1 do
-    --end 
-
-    configsFile = io.open("enigaconfigs.json", "w")
+    configsFile = io.open("enigmaconfigs.json", "w")
     configsFile:write(json.encode(configs, {indent = true}))
     configsFile:close()
     return entryChar
 end
 
-function reflector(entryChar)
-    if tools:array_key_exists(configs.reflectors[configs.using.reflector], entryChar) then 
-        return configs.reflectors[configs.using.reflector][entryChar]
-    else
-        --add a hashMap to do not need iterate too many times
-        for key, value in pairs(configs.reflectors[configs.using.reflector]) do
-            if value == entryChar then
-                return key
+function reflector(letterPosition)
+    for key, value in ipairs(configs.reflectors[configs.using.reflector]) do
+        for i=1, 2, 1 do
+            if charToNum(value[i]) ==  letterPosition then
+                return charToNum(value[3 - i])
             end
         end
     end
@@ -251,7 +275,7 @@ function enigmaEngine:use(module, names)
 
         returnMsg = "Now using: \""..table.concat(names, ", ").."\" as "..module
     end
-    configsFile = io.open("enigaconfigs.json", "w")
+    configsFile = io.open("enigmaconfigs.json", "w")
     configsFile:write(json.encode(configs, {indent = true}))
     configsFile:close()
     return returnMsg
