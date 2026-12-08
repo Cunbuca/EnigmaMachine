@@ -35,7 +35,7 @@
   },
   "using":{
     "rotorsPosition":{
-      "rotorA":22
+      "rotorA":1
     },
     "reflector":"reflectorA",
     "rotors":["rotorA"],
