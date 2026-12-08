@@ -4,7 +4,7 @@ local tools = require("tools.tools")
 
 if args[1] == "decode" then
     if tools:array_key_exists(args, 2) then
-        local phase = ""
+        local phrase = ""
         print("Rotors Initial Position: "..enigmaEngine:getRotorsPosition())
         args[2] = string.upper(args[2])
         for i=1, #args[2], 1 do
@@ -13,13 +13,13 @@ if args[1] == "decode" then
             char = enigmaEngine:rotors(char)
             char = enigmaEngine:plugBoard(char)
             if char == " " then
-                phase = phase .. " "
+                phrase = phrase .. " "
             else
-                phase = phase .. char
+                phrase = phrase .. char
             end
         end
         print("")
-        print(phase)
+        print(phrase)
     else
         print("Usage: enigmaCLI decode \"messagen\" ")
     end
@@ -44,4 +44,6 @@ elseif args[1] == "use" then
     end
     local resp = enigmaEngine:use(module, names)
     io.write(resp)
+elseif args[1] == "reflector" then
+    print(enigmaEngine:reflector(args[2]))
 end

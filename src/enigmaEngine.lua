@@ -2,7 +2,9 @@ local enigmaEngine = {}
 local tools = require("tools.tools")
 local json = require("tools.dkjson")
 
-local defaultConfigs = {
+local ROTOR_LENGTH = 26
+
+local DEFAULT_CONFIGS = {
     using = {
         plugboard = "plugBoardA",
         reflector = "reflectorA",
@@ -16,12 +18,6 @@ local defaultConfigs = {
     plugboards = {
         plugBoardA = {
             a = "v"
-        },
-        plugBoardB = {
-            g = "j"
-        },
-        plugBoardC = {
-            e = "n"
         }
     },
     rotors = {
@@ -80,12 +76,6 @@ local defaultConfigs = {
             {"Q", 23},
             {"D", 7},
             {"T", 22}
-        },
-        rotorC = {
-            {"C", 2},
-            {"D", 3},
-            {"A", 4},
-            {"B", 1}
         }
     },
     reflectors = {
@@ -103,21 +93,6 @@ local defaultConfigs = {
             {"K", "X"},
             {"L", "Y"},
             {"M", "Z"}
-        },
-        reflectorB = {
-            A = "T",
-            B = "U",
-            C = "V",
-            D = "W",
-            E = "X",
-            F = "R",
-            G = "Z",
-            H = "N",
-            I = "O",
-            J = "P",
-            K = "Q",
-            L = "Y",
-            M = "S"
         }
     }
 }
@@ -130,111 +105,117 @@ if configsFile then
     configs = json.decode(configs)
 else
     configsFile = io.open("enigmaconfigs.json", "w")
-    configsFile:write(json.encode(defaultConfigs, { indent = true }))
-    configs = defaultConfigs
+    configsFile:write(json.encode(DEFAULT_CONFIGS, { indent = true }))
+    configs = DEFAULT_CONFIGS
 end
 
-function enigmaEngine:plugBoard(entryChar)
-    if tools:array_key_exists(configs.plugboards[configs.using.plugboard], entryChar) then
-        return configs.plugboards[configs.using.plugboard][entryChar]
+function enigmaEngine:plugBoard(char)
+    if tools:array_key_exists(configs.plugboards[configs.using.plugboard], char) then
+        return configs.plugboards[configs.using.plugboard][char]
     else
-        return entryChar
+        return char
     end
 end
 
-function enigmaEngine:rotors(entryChar)
+function enigmaEngine:rotors(char)
     local previusRotorReachMax = false
-    local previusRotorPosition = 0
-    local previusLetterPosition = 0
-    local nextLetterPosition
-    local letterPosition
-    local rotorLength = 26
-    if entryChar == " " then
+    local previusRotorPosition
+    local previusRotorEntry
+    local nextCharPosition
+    if char == " " then
         return " "
     end
-    entryCharToNum = charToNum(entryChar)
+    local charPosition = tools:charToNum(char)
+    --FirstRotorsPass, forward
     for key, rotorName in ipairs(configs.using.rotors) do
         
+        --Verify if is a valid rotor
         if not tools:array_key_exists(configs.rotors, rotorName) then
             return "Rotors name invalid"
         end
 
-        if not tools:array_key_exists(configs.rotors[rotorName], entryCharToNum) then
+        if not tools:array_key_exists(configs.rotors[rotorName], charPosition) then
             return "Rotors configs invalid"
         end
+        --endVerify
 
+        --if i'am the first rotor or previus rotor position reach max(26) then increase one rotor position
         if key == 1 or previusRotorReachMax then 
             configs.using.rotorsPosition[rotorName] = configs.using.rotorsPosition[rotorName] + 1
             previusRotorReachMax = false
         end
+        --endif
 
-        if configs.using.rotorsPosition[rotorName] >= rotorLength + 1 then
+        --if rotor position is greater or equal to 26+1 then change rotor position to 1
+        if configs.using.rotorsPosition[rotorName] >= ROTOR_LENGTH + 1 then
             configs.using.rotorsPosition[rotorName] = 1    
             previusRotorReachMax = true
         end
+        --endif
 
+        --if i'am the first rotor then 
         if key == 1 then 
-            nextLetterPosition = configs.using.rotorsPosition[rotorName]-1+entryCharToNum
-            if nextLetterPosition > rotorLength then
-                nextLetterPosition = nextLetterPosition - rotorLength
-            end
-            entryChar = configs.rotors[rotorName][nextLetterPosition][1]
+            rotorEntry = charPosition + (configs.using.rotorsPosition[rotorName] - 1)
+        --else i'am the second++ rotor then
         else
-            nextLetterPosition = previusLetterPosition - configs.using.rotorsPosition[rotorName]
-            if nextLetterPosition > rotorLength then
-                nextLetterPosition = nextLetterPosition - rotorLength
-            end
-            entryChar = configs.rotors[rotorName][nextLetterPosition][1]
+            rotorEntry = previusRotorEntry - (configs.using.rotorsPosition[rotorName] - previusRotorPosition)
         end
-        
-        previusLetterPosition = nextLetterPosition
-        previusRotorPosition = configs.using.rotorsPosition[rotorName]
-        letterPosition = configs.rotors[rotorName][nextLetterPosition][2] - (configs.using.rotorsPosition[rotorName] - 1)
-    end
+        --endif
 
-    entryCharToNum = reflector(letterPosition)
-    print("reflector return value = "..entryCharToNum.." ".. numToChar(entryCharToNum))
+        rotorEntry = tools:keepInRange(rotorEntry, ROTOR_LENGTH)
+
+        rotorExit = configs.rotors[rotorName][rotorEntry][2] - (configs.using.rotorsPosition[rotorName] - 1)
+        rotorExit = tools:keepInRange(rotorExit, ROTOR_LENGTH)
+
+        previusRotorEntry = rotorEntry
+        previusRotorPosition = configs.using.rotorsPosition[rotorName]
+    end
+    --endFirstRotorsPass
+
+    reflectorExit = enigmaEngine:reflector(rotorExit)
     
+    --SecondRotorsPass, backward
     for key=#configs.using.rotors, 1, -1 do
         local rotorName = configs.using.rotors[key]
+        --if i'am the first rotor then
         if key == #configs.using.rotors then 
-            nextLetterPosition = configs.using.rotorsPosition[rotorName]-1+entryCharToNum
-            if nextLetterPosition > rotorLength then
-                nextLetterPosition = nextLetterPosition - rotorLength
-            end
+            rotorEntry = reflectorExit + (configs.using.rotorsPosition[rotorName] - 1)
+            rotorEntry = tools:keepInRange(rotorEntry, ROTOR_LENGTH)
+            --loop to discover the index of the array
             for key, value in ipairs(configs.rotors[rotorName]) do
-                if value[2] ==  nextLetterPosition then
-                    entryChar = key
+                if value[2] ==  rotorEntry then
+                    rotorExit = key
                 end
             end
+        --else i'am the second++ rotor then
         else
-            nextLetterPosition = previusLetterPosition - configs.using.rotorsPosition[rotorName]
-            if nextLetterPosition > rotorLength then
-                nextLetterPosition = nextLetterPosition - rotorLength
-            end
-            entryChar = configs.rotors[rotorName][nextLetterPosition][1]
+            rotorEntry = previusRotorEntry - configs.using.rotorsPosition[rotorName]
+            rotorEntry = tools:keepInRange(rotorEntry, ROTOR_LENGTH)
+            rotorExit = configs.rotors[rotorName][rotorEntry][1]
         end
-        if entryChar - (configs.using.rotorsPosition[rotorName] - 1) < 1 then
-            entryChar = numToChar(entryChar - (configs.using.rotorsPosition[rotorName] - 1) + 26)
-        else
-            entryChar = numToChar(entryChar - (configs.using.rotorsPosition[rotorName] - 1))
-        end
+        --endif
+
+        rotorExit = tools:keepInRange(rotorExit - (configs.using.rotorsPosition[rotorName] - 1), ROTOR_LENGTH)
+        rotorExit = tools:numToChar(rotorExit)
     end
+    --endSecondRotorsPass
 
     configsFile = io.open("enigmaconfigs.json", "w")
     configsFile:write(json.encode(configs, {indent = true}))
     configsFile:close()
-    return entryChar
+    return rotorExit
 end
 
-function reflector(letterPosition)
+function enigmaEngine:reflector(reflectorEntry)
     for key, value in ipairs(configs.reflectors[configs.using.reflector]) do
         for i=1, 2, 1 do
-            if charToNum(value[i]) ==  letterPosition then
-                return charToNum(value[3 - i])
+            if tools:charToNum(value[i]) == reflectorEntry then
+                return tools:charToNum(value[3 - i])
             end
         end
     end
+    print("There is no letter on position "..reflectorEntry.."!\nErrorCode:1404")
+    os.exit(1404)
 end
 
 function enigmaEngine:getRotorsPosition()
@@ -294,68 +275,6 @@ function isValidModuleName(module, moduleName)
         return true
     else
         return false
-    end
-end
-
-function charToNum(entryChar)
-    if entryChar == "A" then return 1
-    elseif entryChar == "B" then return 2
-    elseif entryChar == "C" then return 3
-    elseif entryChar == "D" then return 4
-    elseif entryChar == "E" then return 5
-    elseif entryChar == "F" then return 6
-    elseif entryChar == "G" then return 7
-    elseif entryChar == "H" then return 8         
-    elseif entryChar == "I" then return 9         
-    elseif entryChar == "J" then return 10         
-    elseif entryChar == "K" then return 11         
-    elseif entryChar == "L" then return 12         
-    elseif entryChar == "M" then return 13         
-    elseif entryChar == "N" then return 14         
-    elseif entryChar == "O" then return 15         
-    elseif entryChar == "P" then return 16         
-    elseif entryChar == "Q" then return 17         
-    elseif entryChar == "R" then return 18         
-    elseif entryChar == "S" then return 19         
-    elseif entryChar == "T" then return 20         
-    elseif entryChar == "U" then return 21         
-    elseif entryChar == "V" then return 22         
-    elseif entryChar == "W" then return 23         
-    elseif entryChar == "X" then return 24         
-    elseif entryChar == "Y" then return 25         
-    elseif entryChar == "Z" then return 26
-    else return entryChar .. " Is not a valid caracter."
-    end
-end
-
-function numToChar(entryNum)
-    if entryNum == 1 then return "A"
-    elseif entryNum == 2  then return "B"
-    elseif entryNum == 3  then return "C"
-    elseif entryNum == 4  then return "D"
-    elseif entryNum == 5  then return "E"
-    elseif entryNum == 6  then return "F"
-    elseif entryNum == 7  then return "G"
-    elseif entryNum == 8  then return "H"        
-    elseif entryNum == 9  then return "I"        
-    elseif entryNum == 10 then return "J"         
-    elseif entryNum == 11 then return "K"         
-    elseif entryNum == 12 then return "L"         
-    elseif entryNum == 13 then return "M"         
-    elseif entryNum == 14 then return "N"         
-    elseif entryNum == 15 then return "O"         
-    elseif entryNum == 16 then return "P"         
-    elseif entryNum == 17 then return "Q"         
-    elseif entryNum == 18 then return "R"         
-    elseif entryNum == 19 then return "S"         
-    elseif entryNum == 20 then return "T"         
-    elseif entryNum == 21 then return "U"         
-    elseif entryNum == 22 then return "V"         
-    elseif entryNum == 23 then return "W"         
-    elseif entryNum == 24 then return "X"         
-    elseif entryNum == 25 then return "Y"         
-    elseif entryNum == 26 then return "Z"
-    else return entryNum.." Is not a valid Number."
     end
 end
 
